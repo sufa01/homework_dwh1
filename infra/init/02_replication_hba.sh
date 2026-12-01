@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 # Allow the physical standby to connect to the primary. This script runs only
 # during first-time initialization, before the temporary init server stops.
