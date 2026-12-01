@@ -32,7 +32,7 @@ invariants:
   I3: {service: pos, file: tests/invariants/I3_receipt_total.sql, expect_sqlstate: "P0001"}
   I4: {service: pos, file: tests/invariants/I4_line_math.sql, expect_sqlstate: "23514"}
   I5: {service: catalog, file: tests/invariants/I5_price_overlap.sql, expect_sqlstate: "23P01"}
-  I6: {service: catalog, file: tests/invariants/I6_single_current.sql, expect_sqlstate: "23505"}
+  I6: {service: catalog, file: tests/invariants/I6_single_current.sql, expect_sqlstate: "23P01"}
   I7: {service: wms, file: tests/invariants/I7_stock_negative.sql, expect_sqlstate: "23514"}
   I8: {service: pos, file: tests/invariants/I8_sell_expired.sql, expect_sqlstate: "P0001"}
   I9: {service: wms, file: tests/invariants/I9_receive_expired.sql, expect_sqlstate: "P0001"}
@@ -40,5 +40,5 @@ invariants:
   I11: {service: pos, file: tests/invariants/I11_refund_excess.sql, expect_sqlstate: "P0001"}
   I12: {service: pos, file: tests/invariants/I12_payment_total.sql, expect_sqlstate: "P0001"}
 positive_tests:
-  P1: {service: crm, file: tests/invariants/P1_updated_at.sql}
+  P1: {service: catalog, file: tests/invariants/P1_updated_at.sql}
   P2: {service: crm, file: tests/invariants/P2_soft_delete.sql}

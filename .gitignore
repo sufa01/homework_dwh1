@@ -1,0 +1,46 @@
+.DS_Store
+.env
+*.log
+__pycache__/
+*.py[cod]
+pgdata/
+replicadata/
+postgres-data/
+
+.venv/
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Local environment and secrets
+.env
+.env.local
+env.hw02.local.sh
+
+# Backups
+*.backup
+*.bak
+*.zip
+
+# Generated logs in project root
+/initial_run.txt
+/raw_consumer_run.txt
+/docker_status.txt
+/batch_history.txt
+/load_runs.jsonl
+/static.json
+/scenario.json
+
+# Duplicate assignment materials
+/hw02/
+
+# Original configuration backup
+/compose.role1.original.yaml

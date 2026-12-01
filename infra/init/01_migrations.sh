@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 for pair in "crm:crm_service_db" "catalog:catalog_service_db" "pos:pos_service_db" "wms:wms_service_db"; do
   service="${pair%%:*}"; db="${pair##*:}"
