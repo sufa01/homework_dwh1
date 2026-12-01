@@ -743,7 +743,7 @@
 
 ```bash
 docker compose -f compose.yaml up -d --build
-source env.hw02.local.sh
+source env.hw02.example.sh
 python3 hw02_check.py --self-test
 python3 hw02_check.py --submission hw02_submission.yaml --json static.json --timeout 180
 python3 hw02_check.py --submission hw02_submission.yaml --scenario --json scenario.json --timeout 180

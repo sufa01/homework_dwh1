@@ -4,7 +4,7 @@
 Часть 1 сохранена в исходных миграциях и генераторе. Добавлены Greenplum 7.1, новый пакетный Raw consumer, dimensional DDS, SQL contract_dwh, SCD2, fixture, журнал, ER и ADR. Исправлены фильтры Debezium, внешний listener Kafka и соответствие SKU партии в генераторе. Старые compose-файлы и PostgreSQL Raw оставлены для справки; не запускайте их вместе с новой конфигурацией.
 
 ## 1. Подготовка
-Docker Desktop / Docker Engine с Compose v2, Python 3.10+. Рекомендуется выделить Docker не менее 8–12 ГБ RAM (ориентир, не измерение). На Mac с Apple Silicon используется доступный arm64 образ Greenplum; остальные образы проверьте по платформе. Если порт 5432/5544/9092/8083 занят, освободите его либо согласованно поменяйте конфигурацию. В `hw02_submission.yaml` замените оба REPLACE_LOGIN на настоящие GitHub login. Пароли в compose демонстрационные, не используйте их для реальных данных.
+Docker Desktop / Docker Engine с Compose v2, Python 3.10+. Рекомендуется выделить Docker не менее 8–12 ГБ RAM (ориентир, не измерение). На Mac с Apple Silicon используется доступный arm64 образ Greenplum; остальные образы проверьте по платформе. Если порт 5432/5544/9092/8083 занят, освободите его либо согласованно поменяйте конфигурацию. Логины участников указаны в `hw02_submission.yaml`. Пароли в compose демонстрационные, не используйте их для реальных данных.
 
 ## 2. Запуск
 Из корня репозитория (там, где compose.yaml):
@@ -21,7 +21,7 @@ docker compose logs -f hw02-dds-init
 
 ## 3. Проверка
 ```bash
-source env.hw02.local.sh
+source env.hw02.example.sh
 python3 hw02_check.py --self-test
 python3 hw02_check.py --submission hw02_submission.yaml --json static.json --timeout 180
 python3 hw02_check.py --submission hw02_submission.yaml --scenario --json scenario.json --timeout 180
@@ -35,4 +35,4 @@ python3 hw02_check.py --submission hw02_submission.yaml --scenario --json scenar
 Сохраните `docker compose logs --no-color hw02-dds-init > initial_run.txt`, `static.json`, `scenario.json`, `load_runs.jsonl`. Заполните docs/load_journal.md реальными метриками. Перенесите содержимое этой папки в корень вашего приватного репозитория ДЗ1 в ветке `hw2` (не в дополнительную папку hw02, если корень репозитория уже содержит миграции). Проверьте git diff, затем commit/push, предоставьте доступ преподавателю mgcrp и сдайте форму https://forms.gle/2a9zTVDMiraTXAqo8. Не загружайте .venv, volumes, реальные секреты. Официальное условие: https://github.com/mgcrp/hse_ftda_dwh_course_2026/tree/master/hw02.
 
 ## Ограничения
-Стенд Docker/Greenplum не запускался в среде подготовки. SQL и интеграция требуют реального smoke test. Проверка Python compileall и self-test чекера не заменяют scenario. SCD2 рассчитан на последовательные изменения; произвольный backdating, hard delete SKU и смена бизнес-ключей не являются проверенными сценариями. Логическая анонимизация не удаляет исторические псевдонимные BK из закрытого Raw. Не публикуйте реальные клиентские данные.
+Стенд Docker/Greenplum протестирован 01.12.2026. Автоматический сценарный чекер: 13/13 баллов. Фактические результаты сохранены в docs/evidence/. SCD2 рассчитан на последовательные изменения; произвольный backdating, hard delete SKU и смена бизнес-ключей не являются проверенными сценариями. Логическая анонимизация не удаляет исторические псевдонимные BK из закрытого Raw. Не публикуйте реальные клиентские данные.
