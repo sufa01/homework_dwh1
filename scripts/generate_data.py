@@ -49,15 +49,35 @@ def main():
             batches.append((f'B{i:06}',f'SKU{(i-1)%600+1:05}',f'SER{i:06}',m,exp,ts(),NOW))
         insert(c,'''INSERT INTO app.batch(batch_bk,sku,series_no,manufactured_date,expiry_date,received_at,updated_at)
         VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',batches)
-        insert(c,'''INSERT INTO app.purchase_line(purchase_bk,line_no,supplier_bk,dc_bk,sku,batch_bk,ordered_at,received_at,quantity,unit_cost,line_cost,currency,updated_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',[
-        (f'PO{i:06}',1,f'SUP{(i-1)%20+1:03}',f'DC{(i-1)%4+1:02}',f'SKU{(i-1)%600+1:05}',f'B{(i-1)%4000+1:06}',ts(),ts(),q,10.0,q*10.0,'RUB',NOW) for i,q in ((i,random.randint(1,100)) for i in range(1,6001))])
+        # Purchase receipt dates are generated from each batch's actual expiry date.
+        # This respects the HW1 guard_receipt_expiry trigger even for pre-existing batches.
+        with c.cursor() as cur:
+            cur.execute("SELECT batch_bk, expiry_date FROM app.batch")
+            batch_expiry = dict(cur.fetchall())
+
+        purchase_lines = []
+        for i in range(1, 6001):
+            batch_bk = f'B{(i-1)%4000+1:06}'
+            expiry_date = batch_expiry[batch_bk]
+            received_date = expiry_date - timedelta(days=1)
+            received_at = datetime.combine(received_date, datetime.min.time(), tzinfo=timezone.utc)
+            ordered_at = received_at - timedelta(days=random.randint(7, 30))
+            q = random.randint(1, 100)
+            purchase_lines.append((
+                f'PO{i:06}', 1, f'SUP{(i-1)%20+1:03}', f'DC{(i-1)%4+1:02}',
+                f'SKU{((i-1)%4000)%600+1:05}', batch_bk, ordered_at, received_at,
+                q, 10.0, q * 10.0, 'RUB', NOW
+            ))
+
+        insert(c,'''INSERT INTO app.purchase_line(
+        purchase_bk,line_no,supplier_bk,dc_bk,sku,batch_bk,ordered_at,received_at,quantity,unit_cost,line_cost,currency,updated_at
+        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''', purchase_lines)
         insert(c,'''INSERT INTO app.stock(location_type,location_bk,sku,batch_bk,qty_on_hand,updated_at)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',[
         ('dc',f'DC{((i-1)//4000+(i-1)%4)%4+1:02}',f'SKU{((i-1)%4000)%600+1:05}',f'B{(i-1)%4000+1:06}',random.randint(10,300),NOW) for i in range(1,5001)])
         insert(c,'''INSERT INTO app.movement(movement_bk,batch_bk,sku,movement_type,src_type,src_bk,dst_type,dst_bk,qty,moved_at,updated_at)
         VALUES (%s,%s,%s,'receipt',NULL,NULL,'dc',%s,%s,%s,%s) ON CONFLICT DO NOTHING''',[
-        (f'M{i:07}',f'B{(i-1)%4000+1:06}',f'SKU{(i-1)%600+1:05}',f'DC{(i-1)%4+1:02}',random.randint(1,50),ts(),NOW) for i in range(1,22001)])
+        (f'M{i:07}',f'B{(i-1)%4000+1:06}',f'SKU{((i-1)%4000)%600+1:05}',f'DC{(i-1)%4+1:02}',random.randint(1,50),ts(),NOW) for i in range(1,22001)])
     # POS snapshot must be in place before lines; sales use three lines to satisfy the contract minimum.
     with db('wms_service_db') as w, db('catalog_service_db') as cat, db('pos_service_db') as p:
         with w.cursor() as cur: cur.execute('SELECT batch_bk,sku,expiry_date FROM app.batch'); snapshots=cur.fetchall()
@@ -70,7 +90,12 @@ def main():
         for b,s in batches: valid_by_sku.setdefault(s,[]).append(b)
         sku_map={s:(name,rx) for s,name,rx in skus}
         receipts=[]; lines=[]; pays=[]
-        receipt_start = 20001 if args.delta else 1
+        # Use the current maximum numeric receipt suffix, so repeated --delta runs
+        # always append new receipts instead of silently colliding with old BKs.
+        with p.cursor() as cur:
+            cur.execute("SELECT COALESCE(MAX(NULLIF(regexp_replace(receipt_bk, '^R', ''), '')::bigint), 0) FROM app.receipt WHERE receipt_bk ~ '^R[0-9]+$'")
+            existing_max = int(cur.fetchone()[0] or 0)
+        receipt_start = (existing_max + 1) if args.delta else 1
         receipt_stop = receipt_start + (100 if args.delta else 20000)
         for i in range(receipt_start, receipt_stop):
             rb=f'R{i:07}'; ph=f'PH{(i-1)%40+1:03}'; dt=ts(); total=0; chosen=[]
@@ -83,11 +108,51 @@ def main():
             rx_needed=any(x[8] for x in chosen)
             receipts.append((rb,ph,f'C{(i-1)%2500+1:06}' if i%6 else None,f'CS{(i-1)%120+1:03}',f'SH{i:07}',dt,'sale',None,total,0,'RUB',f'RX{i:07}' if rx_needed else None,NOW))
             lines.extend(chosen); pays.append((rb,1,random.choice(['cash','card']),total,'RUB',NOW))
+        # Upsert prescription pointer on existing synthetic receipts: prior failed Seed runs may have inserted headers first.
         insert(p,'''INSERT INTO app.receipt(receipt_bk,pharmacy_bk,customer_bk,cashier_bk,shift_bk,receipt_dt,doc_type,parent_receipt_bk,total_amount,discount_amount,currency,prescription_bk,updated_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',receipts)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (receipt_bk) DO UPDATE
+        SET prescription_bk = COALESCE(app.receipt.prescription_bk, EXCLUDED.prescription_bk)''',receipts)
         insert(p,'''INSERT INTO app.receipt_line(receipt_bk,line_no,sku,batch_bk,quantity,unit_price,line_discount,line_amount,is_rx_snapshot,sku_name_snapshot,updated_at)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',lines)
         insert(p,'''INSERT INTO app.payment(receipt_bk,payment_no,payment_method,amount,currency,updated_at)
         VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',pays)
+
+        # Ensure refund fixtures exist even when the main seed was run previously.
+        # Refunds are 2% of sales (bounded, one per parent) and copy one sold line.
+        with p.cursor() as cur:
+            cur.execute("""
+                SELECT r.receipt_bk, r.pharmacy_bk, r.customer_bk, r.cashier_bk, r.shift_bk,
+                       r.receipt_dt, r.currency, r.prescription_bk, l.line_no, l.sku, l.batch_bk,
+                       l.quantity, l.unit_price, l.is_rx_snapshot, l.sku_name_snapshot
+                FROM app.receipt r JOIN app.receipt_line l USING(receipt_bk)
+                WHERE r.doc_type='sale' AND r.parent_receipt_bk IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM app.receipt x WHERE x.parent_receipt_bk=r.receipt_bk)
+                ORDER BY r.receipt_bk, l.line_no
+            """)
+            eligible = cur.fetchall()
+        # Sample only one line per parent and keep return quantity below sold quantity.
+        by_parent = {}
+        for row in eligible:
+            by_parent.setdefault(row[0], row)
+        parent_rows = list(by_parent.values())
+        refund_target = max(1, int(len(parent_rows) * 0.02)) if parent_rows else 0
+        refund_rows = random.sample(parent_rows, min(refund_target, len(parent_rows))) if parent_rows else []
+        for idx, row in enumerate(refund_rows, start=1):
+            parent, pharmacy, customer, cashier, shift, dt, currency, rx, line_no, sku, batch, sold_qty, unit_price, rx_snapshot, sku_name = row
+            # Create an idempotent BK; existing child BKs are skipped.
+            refund_bk = f'RF-{parent}'
+            qty = min(1, sold_qty)
+            amount = round(float(qty) * float(unit_price), 4)
+            cur_dt = dt + timedelta(hours=1)
+            with p.cursor() as cur:
+                cur.execute("""INSERT INTO app.receipt(receipt_bk,pharmacy_bk,customer_bk,cashier_bk,shift_bk,receipt_dt,doc_type,parent_receipt_bk,total_amount,discount_amount,currency,prescription_bk,updated_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,'refund',%s,%s,0,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                    (refund_bk,pharmacy,customer,cashier,shift,cur_dt,parent,amount,currency,rx,NOW))
+                cur.execute("""INSERT INTO app.receipt_line(receipt_bk,line_no,sku,batch_bk,quantity,unit_price,line_discount,line_amount,is_rx_snapshot,sku_name_snapshot,updated_at)
+                    VALUES (%s,1,%s,%s,%s,%s,0,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                    (refund_bk,sku,batch,qty,unit_price,amount,rx_snapshot,sku_name,NOW))
+                cur.execute("""INSERT INTO app.payment(receipt_bk,payment_no,payment_method,amount,currency,updated_at)
+                    VALUES (%s,1,'cash',%s,%s,%s) ON CONFLICT DO NOTHING""", (refund_bk,amount,currency,NOW))
     print('Delta добавлена.' if args.delta else 'Базовые данные созданы. Проверьте объёмы и запустите hw01_check.py.')
 if __name__=='__main__': main()

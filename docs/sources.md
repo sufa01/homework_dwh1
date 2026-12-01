@@ -8,3 +8,8 @@
 - `hw01_check.py`, `hw01_contract.yaml`, assignment README and source migrations are course-provided materials. The project does not copy third-party application code.
 
 Versions/configuration should be checked against the actual local environment before submission.
+
+## HW02
+- https://github.com/mgcrp/hse_ftda_dwh_course_2026/tree/master/hw02 — постановка, контракт и официальный чекер (не изменялись).
+- https://hub.docker.com/r/woblerr/greenplum — контейнер Greenplum и параметры запуска.
+- OpenAI ChatGPT — помощь в разработке DDS, fixture и документации; требуется запуск и самостоятельная проверка результатов.
