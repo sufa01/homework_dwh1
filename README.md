@@ -36,3 +36,10 @@ python3 hw02_check.py --submission hw02_submission.yaml --scenario --json scenar
 
 ## Ограничения
 Стенд Docker/Greenplum не запускался в среде подготовки. SQL и интеграция требуют реального smoke test. Проверка Python compileall и self-test чекера не заменяют scenario. SCD2 рассчитан на последовательные изменения; произвольный backdating, hard delete SKU и смена бизнес-ключей не являются проверенными сценариями. Логическая анонимизация не удаляет исторические псевдонимные BK из закрытого Raw. Не публикуйте реальные клиентские данные.
+
+
+## HW03 integration
+
+This repository also contains the integrated HW03 implementation under `hw03/` and `compose.override.yaml`. The override starts Airflow/Grafana and makes `hw02-dds-init` wait until HW03 datamart/readiness DDL has been applied. The HW02 loader refreshes `datamart.dds_readiness` for purchases, deliveries and sales in the same successful load transaction. See `hw03/README.md` for DAG, fixture, verification and dashboard commands.
+
+The local static checks (`python hw03/check.py` and `python hw03/self_checker/hw03_check.py --self-test`) are not a substitute for running Docker/Greenplum. This prepared archive has not been smoke-tested against a live Greenplum instance.
